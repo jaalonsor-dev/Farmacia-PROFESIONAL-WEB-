@@ -1,6 +1,6 @@
 # 🏥 Farmacia-PROFESIONAL-WEB-
 
-Software funcional de gestión farmacéutica diseñado con una interfaz limpia, moderna y enfocada en el sector salud (paleta blanca y azul)[cite: 1].
+Software funcional de gestión farmacéutica diseñado con una interfaz limpia, moderna y enfocada en el sector salud (paleta blanca y azul)
 
 ## 🛠️ Arquitectura y Tecnologías
 - **Frontend:** HTML5, CSS3 y JavaScript (diseño limpio orientado al sector farmacéutico, con soporte para personalización de temas y modo oscuro).
