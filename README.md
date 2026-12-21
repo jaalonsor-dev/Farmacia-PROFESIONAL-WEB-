@@ -8,7 +8,7 @@ Software funcional de gestión farmacéutica diseñado con una interfaz limpia, 
 - **Base de Datos:** SQL (SQLite).
 
 ## 📂 Estructura del Proyecto
-
+```text
 
 Proyecto_Farmacia/
 ├── .gitignore               # Ignora node_modules, .env y archivos *.db
@@ -43,6 +43,8 @@ Proyecto_Farmacia/
     │   ├── app.js
     │   └── auth.js
     └── index.html
+
+```
 
     ⚙️ Módulos Actuales
 Validación de usuario: Autenticación y control de acceso.
