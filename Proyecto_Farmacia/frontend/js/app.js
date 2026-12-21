@@ -17,7 +17,7 @@ function switchTab(tabId) {
 // Cargar tabla de usuarios
 async function cargarTablaUsuarios() {
     try {
-        const res = await fetch(`${API_URL}/auth/users`);
+        const res = await apiFetch(`/api/auth/users`);
         const usuarios = await res.json();
         const tbody = document.getElementById('users-table-body');
         
@@ -71,7 +71,7 @@ document.getElementById('form-create-user')?.addEventListener('submit', async (e
     };
 
     try {
-        const res = await fetch(`${API_URL}/auth/users`, {
+        const res = await apiFetch(`/api/auth/users`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -99,7 +99,7 @@ async function eliminarUsuario(id, username) {
     if (!confirm(`¿Está seguro de que desea eliminar al usuario "${username}"?`)) return;
 
     try {
-        const res = await fetch(`${API_URL}/auth/users/${id}`, {
+        const res = await apiFetch(`/api/auth/users/${id}`, {
             method: 'DELETE'
         });
         const data = await res.json();

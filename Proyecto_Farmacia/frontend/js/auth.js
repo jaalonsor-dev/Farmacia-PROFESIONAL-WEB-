@@ -83,6 +83,7 @@ document.getElementById('auth-form')?.addEventListener('submit', async (e) => {
         } else {
             // Iniciar Sesión Segura
             sessionStorage.setItem('user', JSON.stringify(data.user));
+            sessionStorage.setItem('token', data.token);
             iniciarSesionUI(data.user);
         }
     } catch (err) {
@@ -109,12 +110,25 @@ function iniciarSesionUI(user) {
 
     if (displayName) displayName.innerText = user.nombre || user.username;
     if (displayRole) displayRole.innerText = user.rol;
+
+    // Solo administradores ven Usuarios y Configuración (el servidor también lo exige)
+    const esAdmin = ['ADMIN', 'SUPERADMIN'].includes(user.rol);
+    document.querySelectorAll('.solo-admin').forEach(el => { el.style.display = esAdmin ? '' : 'none'; });
+
+    if (window.Tema) Tema.cargarDeUsuario(user);
+
+    if (typeof window.alIniciarSesion === 'function') window.alIniciarSesion();
 }
 
 // Cierre de sesión y limpieza de la aplicación
-window.logout = function() {
+window.logout = async function() {
+    try {
+        const token = sessionStorage.getItem('token');
+        if (token) await fetch(`${API_URL}/auth/logout`, { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
+    } catch (e) { /* si no hay conexión igual se cierra en este equipo */ }
     sessionStorage.clear();
-    localStorage.clear();
+    // Se conservan las preferencias de apariencia (claves pref_*) de cada usuario
+    Object.keys(localStorage).filter(k => !k.startsWith('pref_')).forEach(k => localStorage.removeItem(k));
     location.reload();
 };
 

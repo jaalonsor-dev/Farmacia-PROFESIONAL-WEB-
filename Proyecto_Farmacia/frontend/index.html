@@ -6,6 +6,8 @@
     <title>Droguería POS - Gestión Integral</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/tema.css">
+    <script src="js/tema.js"></script>
 </head>
 <body>
 
@@ -81,8 +83,14 @@
                 <button type="button" class="nav-btn" onclick="cambiarVista('reportes', this)">
                     <i class="fa-solid fa-file-excel"></i> Reportes y Excel
                 </button>
-                <button type="button" class="nav-btn" onclick="cambiarVista('usuarios', this)">
+                <button type="button" class="nav-btn solo-admin" onclick="cambiarVista('usuarios', this)">
                     <i class="fa-solid fa-users-gear"></i> Usuarios
+                </button>
+                <button type="button" class="nav-btn" onclick="cambiarVista('apariencia', this)">
+                    <i class="fa-solid fa-palette"></i> Apariencia
+                </button>
+                <button type="button" class="nav-btn solo-admin" onclick="cambiarVista('config', this)">
+                    <i class="fa-solid fa-sliders"></i> Configuración
                 </button>
             </nav>
             <div class="sidebar-footer">
@@ -90,7 +98,10 @@
                     <strong id="user-display-name">Usuario</strong>
                     <span id="user-display-role" class="badge">Rol</span>
                 </div>
-                <button type="button" onclick="logout()" class="btn-logout" title="Cerrar Sesión">
+                <button type="button" onclick="Tema.alternar()" class="btn-tema" id="btn-tema-rapido" title="Cambiar claro / oscuro">
+                        <i class="fa-solid fa-moon"></i>
+                    </button>
+                    <button type="button" onclick="logout()" class="btn-logout" title="Cerrar Sesión">
                     <i class="fa-solid fa-right-from-bracket"></i>
                 </button>
             </div>
@@ -103,18 +114,28 @@
                 <div class="section-header">
                     <div>
                         <h2><i class="fa-solid fa-cart-shopping"></i> Punto de Venta</h2>
-                        <p class="sub-text">Haga clic en un producto para agregarlo. En el ticket puede editar cantidad y precio.</p>
+                        <p class="sub-text">Escanee el código de barras o haga clic en un producto. En el ticket puede editar cantidad y precio.</p>
                     </div>
                 </div>
 
                 <div class="pos-layout-grid">
                     <!-- Catálogo -->
                     <div class="panel-card">
+                        <div id="pos-scan-bar" class="scan-bar">
+                            <i class="fa-solid fa-barcode"></i>
+                            <input type="text" id="pos-scan" autocomplete="off" spellcheck="false" placeholder="Escanee el código de barras (o escríbalo) y presione Enter">
+                            <button type="button" id="btn-scan-camara" class="btn-camara" style="display:none;" onclick="abrirCamaraEscaner()" title="Usar la cámara">
+                                <i class="fa-solid fa-camera"></i>
+                            </button>
+                        </div>
+                        <div id="pos-scan-estado" class="scan-estado"></div>
+
                         <div class="search-box">
                             <i class="fa-solid fa-magnifying-glass"></i>
                             <input type="text" id="pos-search" onkeyup="filtrarCatalogoPOS()" placeholder="Buscar producto por nombre, descripción, tipo o código...">
                         </div>
                         <div id="pos-catalogo-grid" class="pos-products-grid"></div>
+                        <p id="pos-catalogo-nota" class="form-hint"></p>
                     </div>
 
                     <!-- Ticket Editable -->
@@ -152,13 +173,20 @@
 
                             <div class="form-group">
                                 <label>Método de Pago</label>
-                                <select id="pos-metodo-pago" class="form-control"></select>
+                                <select id="pos-metodo-pago" class="form-control" onchange="alCambiarMetodoPOS()"></select>
                             </div>
 
-                            <div class="form-group">
-                                <label>Efectivo Recibido (Opcional)</label>
-                                <input type="number" id="pos-recibido" class="form-control" onkeyup="calcularCambioPOS()" placeholder="0">
-                                <small id="pos-cambio-texto" class="cambio-label"></small>
+                            <div id="pos-efectivo-box">
+                                <div class="form-group">
+                                    <label>Efectivo recibido</label>
+                                    <input type="number" id="pos-recibido" class="form-control" min="0" step="any" oninput="calcularCambioPOS()"
+                                           onkeydown="if(event.key==='Enter'){event.preventDefault();confirmarVentaPOS();}" placeholder="¿Cuánto entregó el cliente?">
+                                    <div id="pos-billetes" class="billetes"></div>
+                                </div>
+                                <div id="pos-cambio-box" class="cambio-box">
+                                    <span id="pos-cambio-texto">Cambio a devolver</span>
+                                    <strong id="pos-cambio-valor">$0</strong>
+                                </div>
                             </div>
 
                             <div style="display:flex; gap:0.5rem;">
@@ -168,6 +196,30 @@
                                 </button>
                             </div>
                         </div>
+                    </div>
+                </div>
+
+                <!-- Ventas del período (solo lo vigente; lo anterior se busca por fecha) -->
+                <div class="panel-card" style="margin-top:1.25rem;">
+                    <div class="panel-head">
+                        <div>
+                            <h3 class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Ventas <span id="pos-ventas-titulo">de hoy</span></h3>
+                            <p class="sub-text" id="pos-ventas-sub"></p>
+                        </div>
+                        <div class="header-actions">
+                            <input type="date" id="pos-ventas-fecha" class="form-control" style="width:165px;" onchange="cargarVentasPOS()" title="Ver las ventas de otra fecha">
+                            <button type="button" class="btn-secondary" onclick="verVentasActualesPOS()">Ver período actual</button>
+                            <button type="button" class="btn-secondary solo-admin" style="color:#dc2626;" onclick="cambiarVista('config', document.querySelector('.nav-btn[onclick*=config]'))">
+                                <i class="fa-solid fa-broom"></i> Limpiar datos...
+                            </button>
+                        </div>
+                    </div>
+                    <div id="pos-ventas-resumen" class="chips-row"></div>
+                    <div class="tabla-compacta">
+                        <table class="data-table">
+                            <thead><tr><th># Ticket</th><th>Hora</th><th>Productos</th><th>Pago</th><th>Total</th><th>Cambio</th><th></th></tr></thead>
+                            <tbody id="pos-ventas-tbody"></tbody>
+                        </table>
                     </div>
                 </div>
             </section>
@@ -224,6 +276,7 @@
                         </thead>
                         <tbody id="inventario-tbody"></tbody>
                     </table>
+                    <div id="inv-paginacion" class="paginacion"></div>
                 </div>
             </section>
 
@@ -235,6 +288,8 @@
                         <p class="sub-text">Las ventas del Punto de Venta entran automáticamente aquí. Use este panel solo para base inicial, gastos o cierre.</p>
                     </div>
                     <div class="header-actions">
+                        <input type="date" id="caja-fecha" class="form-control" style="width:165px;" onchange="cargarModuloCaja()" title="Ver la caja de otra fecha">
+                        <button type="button" class="btn-secondary" onclick="document.getElementById('caja-fecha').value=''; cargarModuloCaja();">Período actual</button>
                         <button type="button" class="btn-secondary" onclick="abrirModalMetodosPago()">
                             <i class="fa-solid fa-credit-card"></i> Métodos de Pago
                         </button>
@@ -249,6 +304,7 @@
                     <div class="kpi-card kpi-blue-border"><span>Saldo en Caja</span><h3 id="kpi-caja-saldo" class="txt-blue">$0</h3></div>
                 </div>
 
+                <p id="caja-ventana-label" class="form-hint" style="margin:-0.5rem 0 0.75rem;"></p>
                 <div id="caja-desglose-metodos" class="chips-row"></div>
 
                 <!-- Barra simplificada sin redundancias -->
@@ -303,62 +359,120 @@
             <section id="view-reportes" class="view-section" style="display: none;">
                 <div class="section-header">
                     <div>
-                        <h2><i class="fa-solid fa-chart-line"></i> Reportes Mensuales y Ventas</h2>
-                        <p class="sub-text">Consulte, edite o anule tickets emitidos y exporte el consolidado mensual a Excel.</p>
+                        <h2><i class="fa-solid fa-chart-line"></i> Reportes y Excel</h2>
+                        <p class="sub-text">Exporte ventas por día, semana, mes, año o un rango de fechas; revise la estadística mensual y busque tickets anteriores.</p>
                     </div>
                     <div class="header-actions">
-                        <input type="month" id="rep-mes-excel" class="form-control" style="width:170px;">
-                        <button type="button" class="btn-primary" style="background:#059669;" onclick="exportarReporteMensualExcel()">
-                            <i class="fa-solid fa-file-excel"></i> Descargar Excel del Mes
-                        </button>
-                        <button type="button" class="btn-secondary" onclick="cargarModuloReportes()">
-                            <i class="fa-solid fa-rotate"></i> Actualizar
-                        </button>
+                        <button type="button" class="btn-secondary" onclick="cargarModuloReportes()"><i class="fa-solid fa-rotate"></i> Actualizar</button>
                     </div>
                 </div>
 
-                <div class="pos-layout-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 1.5rem;">
-                    <div class="table-container">
-                        <h3 class="table-title">Ventas por Usuario</h3>
+                <div class="stack">
+                    <!-- 1. Exportar a Excel -->
+                    <div class="panel-card panel-blue-top">
+                        <h3 class="card-title"><i class="fa-solid fa-file-excel txt-green"></i> Exportar ventas a Excel</h3>
+                        <div class="seg" id="exp-seg">
+                            <button type="button" data-preset="dia" class="active" onclick="elegirPresetExcel('dia')">Un día</button>
+                            <button type="button" data-preset="semana" onclick="elegirPresetExcel('semana')">Una semana</button>
+                            <button type="button" data-preset="mes" onclick="elegirPresetExcel('mes')">Un mes</button>
+                            <button type="button" data-preset="anio" onclick="elegirPresetExcel('anio')">Un año</button>
+                            <button type="button" data-preset="rango" onclick="elegirPresetExcel('rango')">Rango de fechas</button>
+                        </div>
+                        <div class="exp-campos">
+                            <div class="form-group" id="exp-ref-grupo" style="margin-bottom:0;">
+                                <label id="exp-ref-label">Día a exportar</label>
+                                <input type="date" id="exp-ref" class="form-control" onchange="actualizarVistaExcel()">
+                            </div>
+                            <div class="form-group hidden" id="exp-desde-grupo" style="margin-bottom:0;">
+                                <label>Desde</label>
+                                <input type="date" id="exp-desde" class="form-control" onchange="actualizarVistaExcel()">
+                            </div>
+                            <div class="form-group hidden" id="exp-hasta-grupo" style="margin-bottom:0;">
+                                <label>Hasta</label>
+                                <input type="date" id="exp-hasta" class="form-control" onchange="actualizarVistaExcel()">
+                            </div>
+                        </div>
+                        <div id="exp-vista" class="exp-vista">Elija el período…</div>
+                        <button type="button" id="btn-exp" class="btn-excel" onclick="descargarExcelVentas()">
+                            <i class="fa-solid fa-download"></i> Descargar Excel
+                        </button>
+                        <p class="form-hint">El archivo incluye 4 hojas: Resumen, Tickets, Detalle de productos y Caja.</p>
+                    </div>
+
+                    <!-- 2. Estadística del mes en curso -->
+                    <div class="panel-card">
+                        <div class="panel-head">
+                            <div>
+                                <h3 class="card-title"><i class="fa-solid fa-calendar-days"></i> Estadística de este mes <span id="mes-actual-label"></span></h3>
+                                <p class="sub-text">Al terminar cada mes se archiva automáticamente y queda disponible en la búsqueda de abajo.</p>
+                            </div>
+                        </div>
+                        <div class="kpi-grid" id="mes-actual-kpis"></div>
+                        <div id="mes-actual-metodos" class="chips-row"></div>
+                        <div class="tabla-compacta" style="max-height:230px;">
+                            <table class="data-table">
+                                <thead><tr><th>Producto más vendido</th><th>Unidades</th><th>Total</th></tr></thead>
+                                <tbody id="mes-actual-top"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 3. Archivo mensual -->
+                    <div class="panel-card">
+                        <div class="panel-head">
+                            <div>
+                                <h3 class="card-title"><i class="fa-solid fa-box-archive"></i> Archivo de estadística mensual</h3>
+                                <p class="sub-text">Meses anteriores guardados en la base de datos (tabla <code>estadisticas_mensuales</code>).</p>
+                            </div>
+                        </div>
+                        <div class="form-row" style="margin-bottom:1rem;">
+                            <div class="form-group"><label>Desde (mes)</label><input type="month" id="arch-desde" class="form-control"></div>
+                            <div class="form-group"><label>Hasta (mes)</label><input type="month" id="arch-hasta" class="form-control"></div>
+                            <button type="button" class="btn-primary" onclick="buscarArchivoMensual()"><i class="fa-solid fa-magnifying-glass"></i> Buscar</button>
+                            <button type="button" class="btn-secondary" onclick="limpiarBusquedaArchivo()">Ver todos</button>
+                            <button type="button" class="btn-excel" onclick="exportarArchivoMensual()"><i class="fa-solid fa-file-excel"></i> Exportar búsqueda a Excel</button>
+                        </div>
+                        <div class="tabla-compacta" style="max-height:300px;">
+                            <table class="data-table">
+                                <thead><tr><th>Mes</th><th>Tickets</th><th>Unidades</th><th>Ingresos</th><th>Ticket promedio</th><th>Por método de pago</th></tr></thead>
+                                <tbody id="arch-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 4. Historial de tickets -->
+                    <div class="panel-card">
+                        <div class="panel-head">
+                            <div>
+                                <h3 class="card-title"><i class="fa-solid fa-receipt"></i> Historial de tickets</h3>
+                                <p class="sub-text" id="hist-sub"></p>
+                            </div>
+                        </div>
+                        <div class="form-row" style="margin-bottom:1rem;">
+                            <div class="form-group"><label>Desde</label><input type="date" id="hist-desde" class="form-control"></div>
+                            <div class="form-group"><label>Hasta (opcional)</label><input type="date" id="hist-hasta" class="form-control"></div>
+                            <button type="button" class="btn-primary" onclick="buscarHistorialTickets()"><i class="fa-solid fa-magnifying-glass"></i> Buscar por fecha</button>
+                            <button type="button" class="btn-secondary" onclick="limpiarBusquedaHistorial()">Ver período actual</button>
+                        </div>
+                        <div id="hist-resumen" class="chips-row"></div>
+                        <div class="tabla-compacta" style="max-height:420px;">
+                            <table class="data-table editable-grid">
+                                <thead>
+                                    <tr><th># Ticket</th><th>Fecha / Hora</th><th>Productos vendidos</th><th>Cajero</th><th>Método de pago</th><th>Total ($)</th><th>Cambio</th><th></th></tr>
+                                </thead>
+                                <tbody id="rep-recientes-tbody"></tbody>
+                            </table>
+                        </div>
+                        <p id="hist-nota" class="form-hint"></p>
+                        <h4 class="card-title" style="margin-top:1.2rem;">Ventas por usuario (del rango mostrado)</h4>
                         <table class="data-table">
-                            <thead>
-                                <tr><th>Nombre</th><th>Usuario</th><th>Tickets</th><th>Total Vendido</th></tr>
-                            </thead>
+                            <thead><tr><th>Usuario</th><th>Tickets</th><th>Total vendido</th></tr></thead>
                             <tbody id="rep-usuarios-tbody"></tbody>
                         </table>
                     </div>
-
-                    <div class="table-container">
-                        <h3 class="table-title">Estadística Mensual</h3>
-                        <table class="data-table">
-                            <thead>
-                                <tr><th>Mes</th><th>Ventas</th><th>Ingresos Totales</th></tr>
-                            </thead>
-                            <tbody id="rep-mensual-tbody"></tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="table-container" style="overflow-x:auto;">
-                    <h3 class="table-title">Historial de Tickets Emitidos (Editable)</h3>
-                    <table class="data-table editable-grid">
-                        <thead>
-                            <tr>
-                                <th># Ticket</th>
-                                <th>Fecha / Hora</th>
-                                <th>Productos Vendidos</th>
-                                <th>Cajero</th>
-                                <th>Método de Pago</th>
-                                <th>Total ($)</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody id="rep-recientes-tbody"></tbody>
-                    </table>
                 </div>
             </section>
 
-            <!-- ==================== 5. USUARIOS ==================== -->
             <section id="view-usuarios" class="view-section" style="display: none;">
                 <div class="section-header">
                     <div>
@@ -384,6 +498,162 @@
                         </thead>
                         <tbody id="users-table-body"></tbody>
                     </table>
+                </div>
+            </section>
+
+            <!-- ==================== APARIENCIA (todos los usuarios) ==================== -->
+            <section id="view-apariencia" class="view-section" style="display: none;">
+                <div class="section-header">
+                    <div>
+                        <h2><i class="fa-solid fa-palette"></i> Apariencia</h2>
+                        <p class="sub-text">Personalice los colores y el modo de pantalla. Se guarda para su usuario en este equipo.</p>
+                    </div>
+                    <div class="header-actions">
+                        <button type="button" class="btn-secondary" onclick="Tema.restablecer()"><i class="fa-solid fa-rotate-left"></i> Restablecer</button>
+                    </div>
+                </div>
+
+                <div class="stack">
+                    <div class="panel-card panel-blue-top">
+                        <h3 class="card-title"><i class="fa-solid fa-circle-half-stroke"></i> Modo de pantalla</h3>
+                        <div class="tema-opciones" id="tema-modos">
+                            <button type="button" class="tema-opcion" data-modo="claro" onclick="Tema.setModo('claro')"><i class="fa-solid fa-sun"></i> Claro</button>
+                            <button type="button" class="tema-opcion" data-modo="oscuro" onclick="Tema.setModo('oscuro')"><i class="fa-solid fa-moon"></i> Oscuro</button>
+                            <button type="button" class="tema-opcion" data-modo="auto" onclick="Tema.setModo('auto')"><i class="fa-solid fa-desktop"></i> Automático</button>
+                        </div>
+                        <p class="form-hint">«Automático» sigue el modo claro u oscuro de su computador o celular.</p>
+                    </div>
+
+                    <div class="panel-card">
+                        <h3 class="card-title"><i class="fa-solid fa-fill-drip"></i> Color principal</h3>
+                        <div class="tema-colores" id="tema-colores"></div>
+                        <div class="form-row" style="margin-top:1rem;">
+                            <div class="form-group">
+                                <label for="tema-color-custom">Color personalizado</label>
+                                <input type="color" id="tema-color-custom" class="tema-color-input" oninput="Tema.setAcento(this.value)">
+                            </div>
+                        </div>
+                        <p class="form-hint">Se aplica a botones, menú activo, enlaces, precios y totales.</p>
+                    </div>
+
+                    <div class="panel-card">
+                        <h3 class="card-title"><i class="fa-solid fa-text-height"></i> Tamaño del texto</h3>
+                        <div class="tema-opciones" id="tema-tamanos">
+                            <button type="button" class="tema-opcion" data-tam="pequeno" onclick="Tema.setTamano('pequeno')">Pequeño</button>
+                            <button type="button" class="tema-opcion" data-tam="normal" onclick="Tema.setTamano('normal')">Normal</button>
+                            <button type="button" class="tema-opcion" data-tam="grande" onclick="Tema.setTamano('grande')">Grande</button>
+                        </div>
+                    </div>
+
+                    <div class="panel-card">
+                        <h3 class="card-title"><i class="fa-solid fa-eye"></i> Vista previa</h3>
+                        <div class="tema-preview">
+                            <div class="kpi-card kpi-blue-border"><span>Ventas de hoy</span><h3>$ 1.250.000</h3></div>
+                            <button type="button" class="btn-primary">Botón principal</button>
+                            <button type="button" class="btn-secondary">Secundario</button>
+                            <span class="badge">Rol</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== CONFIGURACIÓN (solo administradores) ==================== -->
+            <section id="view-config" class="view-section" style="display: none;">
+                <div class="section-header">
+                    <div>
+                        <h2><i class="fa-solid fa-sliders"></i> Configuración</h2>
+                        <p class="sub-text">Ciclos automáticos, copias de seguridad y limpieza de datos.</p>
+                    </div>
+                </div>
+
+                <div class="stack">
+                    <div class="panel-card panel-blue-top">
+                        <h3 class="card-title"><i class="fa-solid fa-arrows-rotate"></i> Ciclos automáticos</h3>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>El Punto de Venta y la Caja se reinician</label>
+                                <select id="cfg-ciclo" class="form-control">
+                                    <option value="DIA">Cada día</option>
+                                    <option value="SEMANA">Cada semana (lunes)</option>
+                                    <option value="MES">Cada mes</option>
+                                    <option value="ANIO">Cada año</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>A la hora</label>
+                                <input type="time" id="cfg-hora" class="form-control" value="00:00">
+                            </div>
+                            <div class="form-group">
+                                <label>El historial de tickets (Reportes) muestra</label>
+                                <select id="cfg-historial" class="form-control">
+                                    <option value="DIA">Solo el día actual</option>
+                                    <option value="SEMANA">La semana actual</option>
+                                    <option value="MES">El mes actual</option>
+                                    <option value="ANIO">El año actual</option>
+                                </select>
+                            </div>
+                            <button type="button" class="btn-primary" onclick="guardarConfigCiclos()"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+                        </div>
+                        <p class="form-hint" id="cfg-estado"></p>
+                        <div class="aviso">
+                            <i class="fa-solid fa-circle-info"></i>
+                            Al reiniciarse un ciclo <strong>no se borra nada</strong>: lo anterior solo deja de mostrarse y se consulta buscando por fecha.
+                            En cada reinicio se guarda una copia de seguridad automática y, al terminar cada mes, se archiva su estadística.
+                        </div>
+                    </div>
+
+                    <div class="panel-card">
+                        <div class="panel-head">
+                            <div>
+                                <h3 class="card-title"><i class="fa-solid fa-shield-halved"></i> Copias de seguridad</h3>
+                                <p class="sub-text" id="cfg-carpeta-backups"></p>
+                            </div>
+                            <button type="button" class="btn-secondary" onclick="crearBackupAhora()"><i class="fa-solid fa-copy"></i> Crear copia ahora</button>
+                        </div>
+                        <ul class="lista-copias" id="cfg-lista-backups"></ul>
+                    </div>
+
+                    <div class="panel-card danger-zone">
+                        <h3 class="card-title txt-red"><i class="fa-solid fa-triangle-exclamation"></i> Borrar datos</h3>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>¿Qué borrar?</label>
+                                <select id="del-alcance" class="form-control" onchange="actualizarAvisoBorrado()">
+                                    <option value="ambos">Tickets y movimientos de caja</option>
+                                    <option value="ventas">Solo tickets de venta</option>
+                                    <option value="caja">Solo movimientos de caja</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Período</label>
+                                <select id="del-rango" class="form-control" onchange="actualizarAvisoBorrado()">
+                                    <option value="ciclo_actual">Lo que se ve ahora (período actual)</option>
+                                    <option value="anterior_ciclo">Todo lo anterior al período actual</option>
+                                    <option value="fechas">Un rango de fechas</option>
+                                    <option value="todo">Absolutamente todo</option>
+                                </select>
+                            </div>
+                            <div class="form-group hidden" id="del-fechas-grupo">
+                                <label>Desde / Hasta</label>
+                                <div style="display:flex; gap:0.4rem;">
+                                    <input type="date" id="del-desde" class="form-control">
+                                    <input type="date" id="del-hasta" class="form-control">
+                                </div>
+                            </div>
+                        </div>
+                        <label style="display:flex; gap:0.5rem; align-items:center; margin:0.8rem 0; font-size:0.9rem;">
+                            <input type="checkbox" id="del-estadisticas"> Borrar también la estadística mensual archivada de los meses que queden completos en ese período
+                        </label>
+                        <div class="aviso" id="del-aviso"></div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Para confirmar escriba BORRAR</label>
+                                <input type="text" id="del-confirmacion" class="form-control" autocomplete="off" oninput="actualizarAvisoBorrado()">
+                            </div>
+                            <button type="button" id="btn-borrar" class="btn-danger" disabled onclick="ejecutarBorrado()"><i class="fa-solid fa-trash"></i> Borrar datos</button>
+                        </div>
+                        <p class="form-hint" id="del-resultado"></p>
+                    </div>
                 </div>
             </section>
 
@@ -490,9 +760,33 @@
         </div>
     </div>
 
+    <!-- Venta registrada (muestra el cambio) -->
+    <div id="modal-venta-ok" class="modal" style="display: none;">
+        <div class="modal-content venta-ok">
+            <div class="vok-icono"><i class="fa-solid fa-circle-check"></i></div>
+            <h3 id="vok-titulo">Venta registrada</h3>
+            <div class="vok-lineas" id="vok-lineas"></div>
+            <div class="vok-cambio" id="vok-cambio" style="display:none;">
+                <span>Entregue de cambio</span>
+                <strong id="vok-cambio-valor">$0</strong>
+            </div>
+            <button type="button" class="btn-primary-block" id="vok-btn" onclick="cerrarVentaOk()">Nueva venta (Enter)</button>
+        </div>
+    </div>
+
+    <!-- Escáner con cámara (solo si el navegador lo permite) -->
+    <div id="modal-camara" class="modal" style="display: none;">
+        <div class="modal-content camara-wrap" style="max-width:480px;">
+            <div class="modal-header"><h3>Escanear con la cámara</h3><span class="close-modal" onclick="cerrarCamaraEscaner()">&times;</span></div>
+            <video id="camara-video" autoplay playsinline muted></video>
+            <p class="form-hint" id="camara-estado">Apunte la cámara al código de barras.</p>
+        </div>
+    </div>
+
     <script src="js/auth.js"></script>
     <script src="js/app.js"></script>
     <script src="js/inventario-caja.js"></script>
     <script src="js/pos-reportes.js"></script>
+    <script src="js/config-admin.js"></script>
 </body>
 </html>

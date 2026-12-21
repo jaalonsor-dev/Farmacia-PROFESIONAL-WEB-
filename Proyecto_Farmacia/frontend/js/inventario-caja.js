@@ -1,6 +1,8 @@
 let inventarioLista = [];
 let categoriasLista = [];
 let metodosPagoLista = [];
+let invPagina = 0;
+const INV_POR_PAGINA = 50;
 let saldoEsperadoCaja = 0;
 
 function getUsuarioSesion() {
@@ -24,8 +26,29 @@ async function apiFetch(url, options = {}) {
         ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
         ...(options.headers || {})
     };
-    return fetch(`${window.API_BASE || ''}${url}`, { ...options, headers });
+    const res = await fetch(`${window.API_BASE || ''}${url}`, { ...options, headers });
+    // Sesión vencida o servidor reiniciado: volver al login
+    if (res.status === 401 && token && !window.__sesionVencida) {
+        window.__sesionVencida = true;
+        alert('Su sesión expiró. Inicie sesión de nuevo.');
+        sessionStorage.clear();
+        location.reload();
+    }
+    return res;
 }
+
+// Utilidades de formato y fechas (las fechas del servidor llegan en hora local: "YYYY-MM-DD HH:MM:SS")
+window.fmt$ = (n) => '$' + Number(n || 0).toLocaleString('es-CO');
+window.soloHora = (f) => String(f || '').slice(11, 16);
+window.hoyISO = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+window.etiquetaVentana = (unidad, desde) => {
+    const nombre = { DIA: 'el día de hoy', SEMANA: 'esta semana', MES: 'este mes', ANIO: 'este año' }[unidad] || 'el período actual';
+    const hora = String(desde || '').slice(11, 16);
+    return `Mostrando ${nombre} (desde ${String(desde || '').slice(0, 10)}${hora && hora !== '00:00' ? ' ' + hora : ''}). Para ver otras fechas, búsquelas por fecha.`;
+};
 
 // ==========================================
 // 1. NAVEGACIÓN Y MODALES GLOBALES
@@ -43,6 +66,8 @@ window.cambiarVista = function (vista, btn) {
     if (vista === 'caja') cargarModuloCaja();
     if (vista === 'reportes' && typeof cargarModuloReportes === 'function') cargarModuloReportes();
     if (vista === 'usuarios' && typeof cargarTablaUsuarios === 'function') cargarTablaUsuarios();
+    if (vista === 'apariencia' && window.Tema) Tema.pintarPanel();
+    if (vista === 'config' && typeof cargarConfigAdmin === 'function') cargarConfigAdmin();
 };
 
 window.abrirModal = function (id) {
@@ -90,7 +115,7 @@ window.cargarModuloInventario = async function () {
         document.getElementById('kpi-inv-stock').textContent = resumen.alertas_stock || 0;
         document.getElementById('kpi-inv-venc').textContent = resumen.alertas_vencimiento || 0;
 
-        filtrarInventario();
+        filtrarInventario(true);
     } catch (e) {
         console.error('Error en cargarModuloInventario:', e);
         mostrarErrorInventario('No se pudo conectar con el servidor. Verifica que esté corriendo (en la carpeta backend: npm start) y abre http://localhost:3000');
@@ -104,7 +129,8 @@ function mostrarErrorInventario(msg) {
     }
 }
 
-window.filtrarInventario = function () {
+window.filtrarInventario = function (mantenerPagina) {
+    if (mantenerPagina !== true) invPagina = 0;
     const texto = (document.getElementById('inv-search')?.value || '').toLowerCase();
     const estado = document.getElementById('inv-filter-estado')?.value || 'TODOS';
     const tbody = document.getElementById('inventario-tbody');
@@ -130,7 +156,19 @@ window.filtrarInventario = function () {
         return;
     }
 
-    tbody.innerHTML = filtrados.map(p => {
+    const totalPaginas = Math.max(1, Math.ceil(filtrados.length / INV_POR_PAGINA));
+    if (invPagina >= totalPaginas) invPagina = totalPaginas - 1;
+    const pagina = filtrados.slice(invPagina * INV_POR_PAGINA, (invPagina + 1) * INV_POR_PAGINA);
+    const pag = document.getElementById('inv-paginacion');
+    if (pag) {
+        pag.innerHTML = filtrados.length <= INV_POR_PAGINA
+            ? `${filtrados.length} producto(s)`
+            : `<span>${filtrados.length} productos · página ${invPagina + 1} de ${totalPaginas}</span>
+               <button type="button" class="btn-secondary" ${invPagina === 0 ? 'disabled' : ''} onclick="cambiarPaginaInv(-1)">&laquo; Anterior</button>
+               <button type="button" class="btn-secondary" ${invPagina >= totalPaginas - 1 ? 'disabled' : ''} onclick="cambiarPaginaInv(1)">Siguiente &raquo;</button>`;
+    }
+
+    tbody.innerHTML = pagina.map(p => {
         const opcionesCat = `<option value="">Sin tipo</option>` +
             categoriasLista.map(c => `<option value="${c.id}" ${c.id == p.categoria_id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('');
 
@@ -147,14 +185,14 @@ window.filtrarInventario = function () {
                 <td><input class="cell-input" style="width:85px" value="${esc(p.lote)}" onchange="editarCeldaInventario(${p.id}, 'lote', this)"></td>
                 <td><input type="date" class="cell-input" value="${p.fecha_vencimiento || ''}" onchange="editarCeldaInventario(${p.id}, 'fecha_vencimiento', this)"></td>
                 <td><input type="number" class="cell-input" style="width:90px" value="${p.precio_compra}" onchange="editarCeldaInventario(${p.id}, 'precio_compra', this)"></td>
-                <td><input type="number" class="cell-input" style="width:90px; color:#0066cc; font-weight:700" value="${p.precio_venta}" onchange="editarCeldaInventario(${p.id}, 'precio_venta', this)"></td>
+                <td><input type="number" class="cell-input" style="width:90px; color:var(--acento); font-weight:700" value="${p.precio_venta}" onchange="editarCeldaInventario(${p.id}, 'precio_venta', this)"></td>
                 <td><input type="number" class="cell-input" style="width:70px; ${colorStock}" value="${p.stock}" onchange="editarCeldaInventario(${p.id}, 'stock', this)"></td>
                 <td><input type="number" class="cell-input" style="width:60px" value="${p.stock_minimo}" onchange="editarCeldaInventario(${p.id}, 'stock_minimo', this)"></td>
                 <td style="white-space:nowrap;">
                     <button type="button" class="btn-outline-sm" style="color:#059669; border-color:#a7f3d0;" onclick="venderDesdeInventario(${p.id})" title="Vender (agregar al ticket del POS)" ${Number(p.stock) <= 0 ? 'disabled' : ''}>
                         <i class="fa-solid fa-cart-plus"></i>
                     </button>
-                    <button type="button" class="btn-outline-sm" style="color:#0066cc; border-color:#bfdbfe;" onclick="ajustarStockInventario(${p.id})" title="Ajustar stock (entrada / salida)">
+                    <button type="button" class="btn-outline-sm" style="color:var(--acento); border-color:#bfdbfe;" onclick="ajustarStockInventario(${p.id})" title="Ajustar stock (entrada / salida)">
                         <i class="fa-solid fa-plus-minus"></i>
                     </button>
                     <button type="button" class="btn-outline-sm" style="color:#dc2626; border-color:#fecaca;" onclick="eliminarProducto(${p.id})" title="Eliminar producto">
@@ -164,6 +202,11 @@ window.filtrarInventario = function () {
             </tr>
         `;
     }).join('');
+};
+
+window.cambiarPaginaInv = function (delta) {
+    invPagina = Math.max(0, invPagina + delta);
+    filtrarInventario(true);
 };
 
 // Vender: agrega el producto al ticket del Punto de Venta y salta a esa vista
@@ -282,8 +325,9 @@ window.actualizarFormularioCaja = function () {
 
 window.cargarModuloCaja = async function () {
     try {
+        const fechaCaja = document.getElementById('caja-fecha')?.value || '';
         const [resEstado, resMetodos] = await Promise.all([
-            apiFetch('/api/caja/estado'),
+            apiFetch('/api/caja/estado' + (fechaCaja ? `?fecha=${fechaCaja}` : '')),
             apiFetch('/api/caja/metodos-pago')
         ]);
 
@@ -296,6 +340,13 @@ window.cargarModuloCaja = async function () {
         const selMetodo = document.getElementById('caja-metodo-pago');
         if (selMetodo) {
             selMetodo.innerHTML = metodosPagoLista.map(m => `<option value="${m.nombre}">${m.nombre}</option>`).join('');
+        }
+
+        const lblVentana = document.getElementById('caja-ventana-label');
+        if (lblVentana) {
+            lblVentana.textContent = data.ventana?.modo === 'fecha'
+                ? `Mostrando la caja del ${fechaCaja}. Los movimientos nuevos se registran con la fecha y hora de hoy.`
+                : etiquetaVentana(data.ventana?.ciclo, data.ventana?.desde);
         }
 
         document.getElementById('kpi-caja-apertura').textContent = `$${Number(data.resumen.apertura || 0).toLocaleString()}`;
@@ -332,7 +383,7 @@ window.cargarModuloCaja = async function () {
 
         if (!data.movimientos || data.movimientos.length === 0) {
             tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:1.5rem; color:#64748b;">
-                No hay movimientos registrados hoy.
+                No hay movimientos en este período.
             </td></tr>`;
             return;
         }
@@ -344,7 +395,7 @@ window.cargarModuloCaja = async function () {
 
             return `
                 <tr>
-                    <td>${new Date(m.fecha).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
+                    <td>${data.ventana?.modo === 'ciclo' && data.ventana?.ciclo === 'DIA' ? soloHora(m.fecha) : esc(m.fecha.slice(5, 16))}</td>
                     <td>
                         <select class="cell-select" onchange="editarCeldaCaja(${m.id}, 'tipo', this)">
                             <option value="APERTURA" ${m.tipo === 'APERTURA' ? 'selected' : ''}>APERTURA</option>
@@ -358,8 +409,8 @@ window.cargarModuloCaja = async function () {
                             ${opcionesMetodos}
                         </select>
                     </td>
-                    <td><input class="cell-input" value="${m.descripcion || ''}" onchange="editarCeldaCaja(${m.id}, 'descripcion', this)"></td>
-                    <td>${m.cajero || 'Sistema'}</td>
+                    <td><input class="cell-input" value="${esc(m.descripcion)}" onchange="editarCeldaCaja(${m.id}, 'descripcion', this)"></td>
+                    <td>${esc(m.cajero || 'Sistema')}</td>
                     <td><input type="number" class="cell-input" style="width:110px; font-weight:700;" value="${m.monto}" onchange="editarCeldaCaja(${m.id}, 'monto', this)"></td>
                     <td>
                         <button type="button" class="btn-outline-sm" style="color:#dc2626; border-color:#fecaca;" onclick="eliminarMovimientoCaja(${m.id})">

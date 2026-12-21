@@ -1,0 +1,130 @@
+/* ==========================================================
+   Widget de chat de la farmacia — todo con prefijo .farmacia-chat-
+   para no chocar con los estilos del POS.
+   ========================================================== */
+.farmacia-chat-root,
+.farmacia-chat-root * {
+    box-sizing: border-box;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+.farmacia-chat-root {
+    --fc-verde: #0f9d75;
+    --fc-azul: #0e7490;
+    --fc-fondo: #ffffff;
+    --fc-suave: #f1f7f6;
+    --fc-borde: #dbe7e4;
+    --fc-texto: #1f2d2a;
+    --fc-muted: #64807a;
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 900;
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--fc-texto);
+}
+
+/* Botón flotante */
+.farmacia-chat-fab {
+    width: 56px; height: 56px; padding: 0; border: none; border-radius: 50%;
+    background: linear-gradient(135deg, var(--fc-verde), var(--fc-azul));
+    color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 6px 18px rgba(14, 116, 144, 0.4);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.farmacia-chat-fab:hover { transform: scale(1.06); box-shadow: 0 8px 22px rgba(14, 116, 144, 0.5); }
+.farmacia-chat-fab:focus-visible { outline: 3px solid #99e2cf; outline-offset: 2px; }
+.farmacia-chat-fab svg { width: 28px; height: 28px; fill: currentColor; }
+.farmacia-chat-root.farmacia-chat-abierto .farmacia-chat-fab { display: none; }
+
+/* Ventana */
+.farmacia-chat-ventana {
+    display: none; flex-direction: column;
+    width: 360px; max-width: calc(100vw - 24px);
+    height: 520px; max-height: calc(100vh - 40px);
+    background: var(--fc-fondo); border: 1px solid var(--fc-borde); border-radius: 16px;
+    box-shadow: 0 14px 40px rgba(15, 40, 35, 0.28); overflow: hidden;
+}
+.farmacia-chat-root.farmacia-chat-abierto .farmacia-chat-ventana { display: flex; animation: farmacia-chat-subir 0.18s ease-out; }
+@keyframes farmacia-chat-subir { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.farmacia-chat-cabecera {
+    display: flex; align-items: center; gap: 10px; padding: 12px 14px; color: #fff;
+    background: linear-gradient(135deg, var(--fc-verde), var(--fc-azul));
+}
+.farmacia-chat-avatar {
+    width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, 0.2);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.farmacia-chat-avatar svg { width: 20px; height: 20px; fill: #fff; }
+.farmacia-chat-titulos { flex: 1; min-width: 0; }
+.farmacia-chat-titulo { font-size: 15px; font-weight: 700; margin: 0; }
+.farmacia-chat-subtitulo { font-size: 12px; opacity: 0.9; margin: 0; }
+.farmacia-chat-cerrar {
+    background: transparent; border: none; color: #fff; font-size: 24px; line-height: 1;
+    width: 32px; height: 32px; padding: 0; border-radius: 8px; cursor: pointer;
+}
+.farmacia-chat-cerrar:hover { background: rgba(255, 255, 255, 0.2); }
+
+/* Mensajes */
+.farmacia-chat-mensajes {
+    flex: 1; overflow-y: auto; padding: 14px; background: var(--fc-suave);
+    display: flex; flex-direction: column; gap: 8px;
+}
+.farmacia-chat-msg {
+    max-width: 85%; padding: 9px 12px; border-radius: 14px; word-wrap: break-word; overflow-wrap: anywhere;
+    white-space: pre-wrap; font-size: 14px;
+}
+.farmacia-chat-msg strong { font-weight: 700; }
+.farmacia-chat-msg-bot { align-self: flex-start; background: #ffffff; border: 1px solid var(--fc-borde); border-bottom-left-radius: 4px; }
+.farmacia-chat-msg-usuario { align-self: flex-end; background: var(--fc-verde); color: #fff; border-bottom-right-radius: 4px; }
+.farmacia-chat-msg-error { align-self: flex-start; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-bottom-left-radius: 4px; }
+
+/* Indicador "Escribiendo..." */
+.farmacia-chat-escribiendo {
+    align-self: flex-start; display: none; align-items: center; gap: 8px;
+    background: #ffffff; border: 1px solid var(--fc-borde); border-radius: 14px; border-bottom-left-radius: 4px;
+    padding: 8px 12px; color: var(--fc-muted); font-size: 13px;
+}
+.farmacia-chat-escribiendo.farmacia-chat-visible { display: flex; }
+.farmacia-chat-puntos { display: inline-flex; gap: 3px; }
+.farmacia-chat-puntos span {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--fc-verde);
+    animation: farmacia-chat-salto 1s infinite ease-in-out;
+}
+.farmacia-chat-puntos span:nth-child(2) { animation-delay: 0.15s; }
+.farmacia-chat-puntos span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes farmacia-chat-salto { 0%, 60%, 100% { transform: translateY(0); opacity: 0.5; } 30% { transform: translateY(-4px); opacity: 1; } }
+
+/* Entrada */
+.farmacia-chat-form { display: flex; gap: 8px; padding: 10px; background: var(--fc-fondo); border-top: 1px solid var(--fc-borde); }
+.farmacia-chat-input {
+    flex: 1; min-width: 0; height: 40px; padding: 0 12px; margin: 0;
+    border: 1px solid #c3d6d1; border-radius: 20px; background: var(--fc-fondo); color: var(--fc-texto);
+    font-size: 14px; outline: none;
+}
+.farmacia-chat-input:focus { border-color: var(--fc-verde); box-shadow: 0 0 0 3px rgba(15, 157, 117, 0.18); }
+.farmacia-chat-input:disabled { background: var(--fc-suave); }
+.farmacia-chat-enviar {
+    width: 40px; height: 40px; padding: 0; border: none; border-radius: 50%; flex-shrink: 0;
+    background: var(--fc-verde); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.farmacia-chat-enviar:hover { background: #0b8665; }
+.farmacia-chat-enviar:disabled { opacity: 0.5; cursor: not-allowed; }
+.farmacia-chat-enviar svg { width: 18px; height: 18px; fill: currentColor; }
+.farmacia-chat-aviso { padding: 0 12px 8px; background: var(--fc-fondo); color: var(--fc-muted); font-size: 11px; text-align: center; }
+
+/* Celulares */
+@media (max-width: 480px) {
+    .farmacia-chat-root { right: 12px; bottom: 12px; }
+    .farmacia-chat-ventana { width: calc(100vw - 24px); height: calc(100vh - 24px); max-height: none; }
+}
+
+/* Modo oscuro del POS (data-tema="oscuro") */
+html[data-tema="oscuro"] .farmacia-chat-root {
+    --fc-fondo: #131c2e; --fc-suave: #0d1524; --fc-borde: #25324a; --fc-texto: #e2e8f0; --fc-muted: #94a3b8;
+}
+html[data-tema="oscuro"] .farmacia-chat-msg-bot,
+html[data-tema="oscuro"] .farmacia-chat-escribiendo { background: #1a2740; }
+html[data-tema="oscuro"] .farmacia-chat-input { border-color: #2b3a55; }
+html[data-tema="oscuro"] .farmacia-chat-msg-error { background: #3a1219; border-color: #6b1d28; color: #fca5a5; }
